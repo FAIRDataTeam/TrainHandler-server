@@ -34,6 +34,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -61,11 +62,14 @@ public class TrainTypeService {
     }
 
     public List<TrainType> getTrainTypes(List<UUID> uuids) {
-        return uuids
+        // Return a mutable list: the result is assigned directly onto the entity's
+        // @ManyToMany collection, and Hibernate calls clear() on it during merge.
+        // Stream.toList() is immutable and would throw UnsupportedOperationException.
+        return new ArrayList<>(uuids
                 .stream()
                 .map(this::getByIdOrNull)
                 .filter(Objects::nonNull)
-                .toList();
+                .toList());
     }
 
     public void delete(UUID uuid) throws NotFoundException {
