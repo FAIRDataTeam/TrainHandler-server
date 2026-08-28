@@ -43,6 +43,8 @@ public class DispatchService {
 
     private final WebClient webClient;
 
+    private final DispatchSigner dispatchSigner;
+
     public void dispatch(Job job) throws JsonProcessingException {
         if (!job.getStatus().equals(JobStatus.PREPARED)) {
             throw new RuntimeException("Job not in state PREPARED, cannot dispatch");
@@ -53,10 +55,20 @@ public class DispatchService {
         final String uri = job.getTarget().getStation().getUri();
         log.info(format("Dispatching job %s by POST to %s", job.getUuid(), uri));
         try {
-            final String response = webClient
+            WebClient.RequestBodySpec request = webClient
                     .post()
                     .uri(uri)
-                    .contentType(MediaType.APPLICATION_JSON)
+                    .contentType(MediaType.APPLICATION_JSON);
+            // Sign the dispatch so the station can authenticate this handler.
+            if (dispatchSigner.isEnabled()) {
+                final DispatchSigner.SignedHeaders signed = dispatchSigner.sign(payload);
+                request = request
+                        .header(DispatchSigner.HEADER_ID, signed.identity())
+                        .header(DispatchSigner.HEADER_TIMESTAMP,
+                                Long.toString(signed.timestamp()))
+                        .header(DispatchSigner.HEADER_SIGNATURE, signed.signature());
+            }
+            request
                     .bodyValue(payload)
                     .retrieve()
                     .bodyToMono(String.class)

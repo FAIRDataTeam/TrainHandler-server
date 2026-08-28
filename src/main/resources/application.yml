@@ -5,6 +5,12 @@ dispatcher:
     root: ${FDT_DISPATCH_ROOT:http://localhost:8080}
     initDelay: ${FDT_DISPATCH_INIT_DELAY:PT30S}
     interval: ${FDT_DISPATCH_INTERVAL:PT30S}
+  signing:
+    # When enabled, each dispatch is signed with the Ed25519 private key so the
+    # station can authenticate this handler against its allow-list.
+    enabled: ${FDT_DISPATCH_SIGNING_ENABLED:false}
+    identity: ${FDT_DISPATCH_IDENTITY:}
+    private-key: ${FDT_DISPATCH_PRIVATE_KEY:}
 
 spring:
   main:

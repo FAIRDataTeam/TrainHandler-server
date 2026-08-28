@@ -28,6 +28,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.fairdatatrain.trainhandler.config.properties.DispatchProperties;
 import org.fairdatatrain.trainhandler.config.properties.PollingProperties;
+import org.fairdatatrain.trainhandler.config.properties.SigningProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
@@ -44,4 +45,6 @@ public class DispatcherConfig {
     private DispatchProperties dispatch;
 
     private PollingProperties polling;
+
+    private SigningProperties signing;
 }
