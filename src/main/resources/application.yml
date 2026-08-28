@@ -12,6 +12,15 @@ dispatcher:
     identity: ${FDT_DISPATCH_IDENTITY:}
     private-key: ${FDT_DISPATCH_PRIVATE_KEY:}
 
+callback:
+  auth:
+    # When enabled, job events and artifacts posted back for a job must carry a
+    # valid Ed25519 signature from the station the job was dispatched to. The
+    # trust anchor is station.signing_identity / station.public_key, so each
+    # station must be enrolled before enabling this.
+    enabled: ${FDT_CALLBACK_AUTH_ENABLED:false}
+    max-clock-skew-seconds: ${FDT_CALLBACK_AUTH_MAX_SKEW:300}
+
 spring:
   main:
     banner-mode: off

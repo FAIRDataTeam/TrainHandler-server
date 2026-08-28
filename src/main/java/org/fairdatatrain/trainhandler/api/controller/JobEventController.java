@@ -25,8 +25,10 @@ package org.fairdatatrain.trainhandler.api.controller;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.fairdatatrain.trainhandler.api.dto.job.*;
+import org.fairdatatrain.trainhandler.exception.CallbackAuthException;
 import org.fairdatatrain.trainhandler.exception.JobSecurityException;
 import org.fairdatatrain.trainhandler.exception.NotFoundException;
+import org.fairdatatrain.trainhandler.service.job.callback.CallbackVerifier;
 import org.fairdatatrain.trainhandler.service.job.event.JobEventService;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -66,9 +68,21 @@ public class JobEventController {
     public JobEventDTO addJobEvent(
             @PathVariable UUID runUuid,
             @PathVariable UUID jobUuid,
+            @RequestHeader(value = CallbackVerifier.HEADER_ID, required = false)
+            String stationId,
+            @RequestHeader(value = CallbackVerifier.HEADER_TIMESTAMP, required = false)
+            String timestamp,
+            @RequestHeader(value = CallbackVerifier.HEADER_SIGNATURE, required = false)
+            String signature,
             @RequestBody @Valid JobEventCreateDTO reqDto
-    ) throws NotFoundException, JobSecurityException {
-        final JobEventDTO dto = jobEventService.createEvent(runUuid, jobUuid, reqDto);
+    ) throws NotFoundException, JobSecurityException, CallbackAuthException {
+        // Authenticate the reporting station before the event changes job state.
+        final JobEventDTO dto = jobEventService.createEventFromCallback(
+                runUuid,
+                jobUuid,
+                reqDto,
+                new CallbackVerifier.Headers(stationId, timestamp, signature)
+        );
         jobEventService.notify(jobUuid);
         return dto;
     }

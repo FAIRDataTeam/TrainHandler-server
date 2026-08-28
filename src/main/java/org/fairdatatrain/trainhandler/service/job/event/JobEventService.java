@@ -36,11 +36,13 @@ import org.fairdatatrain.trainhandler.data.model.enums.RunStatus;
 import org.fairdatatrain.trainhandler.data.repository.JobEventRepository;
 import org.fairdatatrain.trainhandler.data.repository.JobRepository;
 import org.fairdatatrain.trainhandler.data.repository.RunRepository;
+import org.fairdatatrain.trainhandler.exception.CallbackAuthException;
 import org.fairdatatrain.trainhandler.exception.JobSecurityException;
 import org.fairdatatrain.trainhandler.exception.NotFoundException;
 import org.fairdatatrain.trainhandler.service.async.AsyncEventPublisher;
 import org.fairdatatrain.trainhandler.service.job.JobMapper;
 import org.fairdatatrain.trainhandler.service.job.JobService;
+import org.fairdatatrain.trainhandler.service.job.callback.CallbackVerifier;
 import org.fairdatatrain.trainhandler.service.run.RunMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +51,8 @@ import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 import java.sql.Timestamp;
 import java.util.*;
+
+import static org.fairdatatrain.trainhandler.utils.CompareUtils.secretEquals;
 
 @Service
 @RequiredArgsConstructor
@@ -70,6 +74,8 @@ public class JobEventService {
     private final JobEventRepository jobEventRepository;
 
     private final JobEventMapper jobEventMapper;
+
+    private final CallbackVerifier callbackVerifier;
 
     private final AsyncEventPublisher asyncEventPublisher;
 
@@ -94,6 +100,22 @@ public class JobEventService {
                 .toList();
     }
 
+    /**
+     * Entry point for events reported by a station over the callback endpoint.
+     * Authenticates the station before the event is allowed to change job state;
+     * {@link #createEvent} stays available for events this handler raises itself.
+     */
+    @Transactional
+    public JobEventDTO createEventFromCallback(
+            UUID runUuid,
+            UUID jobUuid,
+            JobEventCreateDTO reqDto,
+            CallbackVerifier.Headers headers
+    ) throws NotFoundException, JobSecurityException, CallbackAuthException {
+        callbackVerifier.verifyEvent(jobService.getByIdOrThrow(jobUuid), headers, reqDto);
+        return createEvent(runUuid, jobUuid, reqDto);
+    }
+
     @Transactional
     public JobEventDTO createEvent(
             UUID runUuid, UUID jobUuid, JobEventCreateDTO reqDto
@@ -103,7 +125,7 @@ public class JobEventService {
         if (!run.getUuid().equals(runUuid)) {
             throw new NotFoundException(JobService.ENTITY_NAME, jobUuid);
         }
-        if (!Objects.equals(job.getSecret(), reqDto.getSecret())) {
+        if (!secretEquals(job.getSecret(), reqDto.getSecret())) {
             throw new JobSecurityException("Incorrect secret for creating job event");
         }
         if (job.getRemoteId() == null) {

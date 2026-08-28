@@ -26,9 +26,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.fairdatatrain.trainhandler.api.dto.job.*;
 import org.fairdatatrain.trainhandler.data.model.JobArtifact;
+import org.fairdatatrain.trainhandler.exception.CallbackAuthException;
 import org.fairdatatrain.trainhandler.exception.JobSecurityException;
 import org.fairdatatrain.trainhandler.exception.NotFoundException;
 import org.fairdatatrain.trainhandler.service.job.artifact.JobArtifactService;
+import org.fairdatatrain.trainhandler.service.job.callback.CallbackVerifier;
 import org.fairdatatrain.trainhandler.service.job.event.JobEventService;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
@@ -97,9 +99,21 @@ public class JobArtifactController {
     public JobArtifactDTO addJobArtifact(
             @PathVariable UUID runUuid,
             @PathVariable UUID jobUuid,
+            @RequestHeader(value = CallbackVerifier.HEADER_ID, required = false)
+            String stationId,
+            @RequestHeader(value = CallbackVerifier.HEADER_TIMESTAMP, required = false)
+            String timestamp,
+            @RequestHeader(value = CallbackVerifier.HEADER_SIGNATURE, required = false)
+            String signature,
             @RequestBody @Valid JobArtifactCreateDTO reqDto
-    ) throws NotFoundException, JobSecurityException {
-        final JobArtifactDTO dto = jobArtifactService.createArtifact(runUuid, jobUuid, reqDto);
+    ) throws NotFoundException, JobSecurityException, CallbackAuthException {
+        // Authenticate the reporting station before the result is stored.
+        final JobArtifactDTO dto = jobArtifactService.createArtifactFromCallback(
+                runUuid,
+                jobUuid,
+                reqDto,
+                new CallbackVerifier.Headers(stationId, timestamp, signature)
+        );
         jobEventService.notify(jobUuid);
         return dto;
     }

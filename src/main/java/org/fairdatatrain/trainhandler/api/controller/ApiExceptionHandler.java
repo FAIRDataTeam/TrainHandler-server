@@ -23,7 +23,9 @@
 package org.fairdatatrain.trainhandler.api.controller;
 
 import org.fairdatatrain.trainhandler.api.dto.error.ErrorDTO;
+import org.fairdatatrain.trainhandler.exception.CallbackAuthException;
 import org.fairdatatrain.trainhandler.exception.CannotPerformException;
+import org.fairdatatrain.trainhandler.exception.JobSecurityException;
 import org.fairdatatrain.trainhandler.exception.NotFoundException;
 import org.fairdatatrain.trainhandler.exception.NotImplementedException;
 import org.springframework.http.HttpStatus;
@@ -37,6 +39,33 @@ import static java.lang.String.format;
 
 @ControllerAdvice
 public class ApiExceptionHandler {
+
+    /**
+     * A station callback could not be authenticated. Reported as 401/403 rather
+     * than a server error so that a station can tell a rejected callback from a
+     * handler failure and stop retrying a request that will never be accepted.
+     */
+    @ExceptionHandler(CallbackAuthException.class)
+    public ResponseEntity<ErrorDTO> handleCallbackAuthException(
+            CallbackAuthException exception) {
+        final HttpStatus status = exception.isForbidden()
+                ? HttpStatus.FORBIDDEN : HttpStatus.UNAUTHORIZED;
+        return new ResponseEntity<>(
+                new ErrorDTO(
+                        format("HTTP-%d-CallbackAuthError", status.value()),
+                        exception.getMessage()
+                ),
+                status
+        );
+    }
+
+    @ExceptionHandler(JobSecurityException.class)
+    public ResponseEntity<ErrorDTO> handleJobSecurityException(JobSecurityException exception) {
+        return new ResponseEntity<>(
+                new ErrorDTO("HTTP-401-JobSecurityError", exception.getMessage()),
+                HttpStatus.UNAUTHORIZED
+        );
+    }
 
     @ExceptionHandler(NotImplementedException.class)
     public ResponseEntity<ErrorDTO> handleNotImplementedException(

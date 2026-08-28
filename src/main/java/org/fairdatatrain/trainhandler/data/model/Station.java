@@ -71,6 +71,20 @@ public class Station extends BaseEntity {
     @Column(name = "endpoint_description", nullable = false)
     private String endpointDescription;
 
+    /**
+     * Identity this station announces when it signs a callback, matched against
+     * the X-FDS-Station-Id header. Null until the station is enrolled for signing.
+     */
+    @Column(name = "signing_identity")
+    private String signingIdentity;
+
+    /**
+     * Base64-encoded X.509 (SubjectPublicKeyInfo) Ed25519 public key used to verify
+     * the job events and artifacts this station reports back.
+     */
+    @Column(name = "public_key")
+    private String publicKey;
+
     @Column(name = "metadata")
     private String metadata;
 

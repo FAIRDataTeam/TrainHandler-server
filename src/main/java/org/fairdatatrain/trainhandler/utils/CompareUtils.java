@@ -22,9 +22,25 @@
  */
 package org.fairdatatrain.trainhandler.utils;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Collection;
 
 public class CompareUtils {
+
+    /**
+     * Compares a presented secret against the expected one in constant time, so
+     * that a caller cannot learn the secret byte by byte from response timing.
+     */
+    public static boolean secretEquals(String expected, String presented) {
+        if (expected == null || presented == null) {
+            return expected == null && presented == null;
+        }
+        return MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.UTF_8),
+                presented.getBytes(StandardCharsets.UTF_8)
+        );
+    }
 
     public static <T> boolean compareListContents(Collection<T> listA, Collection<T> listB) {
         if (listA.size() != listB.size()) {

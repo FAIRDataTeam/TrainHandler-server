@@ -32,9 +32,11 @@ import org.fairdatatrain.trainhandler.data.model.enums.ArtifactStorage;
 import org.fairdatatrain.trainhandler.data.repository.JobArtifactRepository;
 import org.fairdatatrain.trainhandler.data.repository.JobRepository;
 import org.fairdatatrain.trainhandler.data.repository.RunRepository;
+import org.fairdatatrain.trainhandler.exception.CallbackAuthException;
 import org.fairdatatrain.trainhandler.exception.JobSecurityException;
 import org.fairdatatrain.trainhandler.exception.NotFoundException;
 import org.fairdatatrain.trainhandler.service.job.JobService;
+import org.fairdatatrain.trainhandler.service.job.callback.CallbackVerifier;
 import org.fairdatatrain.trainhandler.service.run.RunService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +52,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 import static java.lang.String.format;
+import static org.fairdatatrain.trainhandler.utils.CompareUtils.secretEquals;
 import static org.fairdatatrain.trainhandler.utils.HashUtils.bytesToHex;
 
 @Service
@@ -68,6 +71,8 @@ public class JobArtifactService {
     private final JobArtifactMapper jobArtifactMapper;
 
     private final JobService jobService;
+
+    private final CallbackVerifier callbackVerifier;
 
     @PersistenceContext
     private final EntityManager entityManager;
@@ -108,6 +113,22 @@ public class JobArtifactService {
         );
     }
 
+    /**
+     * Entry point for artifacts reported by a station over the callback endpoint.
+     * Authenticates the station before the result is stored, so a stored artifact
+     * can be attributed to the station the job was dispatched to.
+     */
+    @Transactional
+    public JobArtifactDTO createArtifactFromCallback(
+            UUID runUuid,
+            UUID jobUuid,
+            JobArtifactCreateDTO reqDto,
+            CallbackVerifier.Headers headers
+    ) throws NotFoundException, JobSecurityException, CallbackAuthException {
+        callbackVerifier.verifyArtifact(jobService.getByIdOrThrow(jobUuid), headers, reqDto);
+        return createArtifact(runUuid, jobUuid, reqDto);
+    }
+
     @Transactional
     public JobArtifactDTO createArtifact(
             UUID runUuid, UUID jobUuid, JobArtifactCreateDTO reqDto
@@ -116,7 +137,7 @@ public class JobArtifactService {
         if (!job.getRun().getUuid().equals(runUuid)) {
             throw new NotFoundException(JobService.ENTITY_NAME, jobUuid);
         }
-        if (!Objects.equals(job.getSecret(), reqDto.getSecret())) {
+        if (!secretEquals(job.getSecret(), reqDto.getSecret())) {
             throw new JobSecurityException("Incorrect secret for creating job event");
         }
         if (job.getRemoteId() == null) {
