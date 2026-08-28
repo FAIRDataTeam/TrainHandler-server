@@ -47,6 +47,8 @@ import static org.fairdatatrain.trainhandler.utils.RdfIOUtils.read;
 @RequiredArgsConstructor
 public class BaseIndexer {
 
+    private static final String MSG_FAILED = "HTTP request failed";
+
     private final WebClient webClient;
 
     public List<String> extractChildren(Model model) {
@@ -55,6 +57,36 @@ public class BaseIndexer {
                 .parallelStream()
                 .map(statement -> statement.getObject().stringValue())
                 .toList();
+    }
+
+    /**
+     * Fetches a document as text rather than parsing it as RDF — used for a
+     * train's payload, which for a SPARQL train is the query itself. The
+     * counterpart of the station's {@code TrainFetcher.fetchStringData}, and it
+     * sends the same {@code Accept: text/plain} the station does, so a metadata
+     * server that serves one correctly serves both.
+     */
+    @SneakyThrows
+    public String makeTextRequest(String uri) {
+        log.info(format("Making text request to '%s'", uri));
+        try {
+            final String response = webClient
+                    .get()
+                    .uri(URI.create(uri))
+                    .accept(MediaType.TEXT_PLAIN)
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+            log.info(format("Text request to '%s' successfully received", uri));
+            return response;
+        }
+        catch (WebClientException exception) {
+            log.info(format("Text request to '%s' failed", uri));
+            throw new HttpClientErrorException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    ofNullable(exception.getMessage()).orElse(MSG_FAILED)
+            );
+        }
     }
 
     @SneakyThrows
@@ -77,7 +109,7 @@ public class BaseIndexer {
             log.info(format("Request to '%s' failed", uri));
             throw new HttpClientErrorException(
                     HttpStatus.INTERNAL_SERVER_ERROR,
-                    ofNullable(exception.getMessage()).orElse("HTTP request failed")
+                    ofNullable(exception.getMessage()).orElse(MSG_FAILED)
             );
         }
     }

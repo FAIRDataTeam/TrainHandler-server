@@ -88,6 +88,19 @@ public class Station extends BaseEntity {
     @Column(name = "metadata")
     private String metadata;
 
+    /**
+     * Classes this station's dataset contains, newline-separated, harvested from
+     * the void:classPartition entries in its published description. Newline
+     * rather than comma because a comma is legal inside an IRI. Null or empty
+     * means the station does not publish its content, not that it holds nothing.
+     */
+    @Column(name = "vocabulary_classes")
+    private String vocabularyClasses;
+
+    /** Properties this station's dataset contains; see {@link #vocabularyClasses}. */
+    @Column(name = "vocabulary_properties")
+    private String vocabularyProperties;
+
     @Column(name = "soft_deleted")
     private Boolean softDeleted;
 

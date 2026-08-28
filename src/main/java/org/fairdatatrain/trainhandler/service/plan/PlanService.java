@@ -66,6 +66,8 @@ public class PlanService {
 
     private final StationService stationService;
 
+    private final PlanTargetResolver planTargetResolver;
+
     @PersistenceContext
     private final EntityManager entityManager;
 
@@ -89,8 +91,14 @@ public class PlanService {
     @Transactional
     public PlanDTO create(PlanCreateDTO reqDto) throws NotFoundException {
         final Train train = trainService.getByIdOrThrow(reqDto.getTrainUuid());
+        final boolean resolve = Boolean.TRUE.equals(reqDto.getResolveTargets());
+        final List<PlanTargetChangeDTO> requested =
+                reqDto.getTargets() == null ? List.of() : reqDto.getTargets();
+
+        planTargetResolver.checkRequest(!requested.isEmpty(), resolve);
+
         final Map<UUID, Station> stations = new HashMap<>();
-        for (PlanTargetChangeDTO targetDto : reqDto.getTargets()) {
+        for (PlanTargetChangeDTO targetDto : requested) {
             stations.put(targetDto.getStationUuid(),
                     stationService.getByIdOrThrow(targetDto.getStationUuid()));
         }
@@ -98,8 +106,13 @@ public class PlanService {
                 planRepository.saveAndFlush(planMapper.fromCreateDTO(reqDto, train));
         entityManager.flush();
         entityManager.refresh(newPlan);
-        final List<PlanTarget> targets =
-                reqDto.getTargets()
+        // Resolving after the plan row exists is safe: create is transactional, so
+        // a train that matches nothing rolls the plan back rather than leaving an
+        // empty one behind.
+        final List<PlanTarget> targets = requested.isEmpty()
+                ? planTargetResolver.resolveTargets(
+                        newPlan, train, reqDto.getPublishArtifacts())
+                : requested
                         .stream()
                         .map(targetDto -> {
                             return planTargetMapper.forPlan(

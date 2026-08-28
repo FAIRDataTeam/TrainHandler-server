@@ -32,6 +32,7 @@ import org.eclipse.rdf4j.model.Value;
 import org.eclipse.rdf4j.model.vocabulary.DCAT;
 import org.eclipse.rdf4j.model.vocabulary.RDF;
 import org.eclipse.rdf4j.model.vocabulary.RDFS;
+import org.eclipse.rdf4j.model.vocabulary.VOID;
 import org.fairdatatrain.trainhandler.data.model.*;
 import org.fairdatatrain.trainhandler.data.model.enums.SyncItemStatus;
 import org.fairdatatrain.trainhandler.data.model.enums.SyncServiceStatus;
@@ -56,6 +57,9 @@ import static org.fairdatatrain.trainhandler.utils.ValueFactoryUtils.i;
 @Service
 @RequiredArgsConstructor
 public class StationDirectoryIndexer {
+
+    // Newline, not comma: a comma is legal inside an IRI.
+    private static final String TERM_SEP = "\n";
 
     // TODO: from config/ontology
     private static final Map<IRI, List<IRI>> MECHANISM_TRAIN_TYPES = new HashMap<>();
@@ -190,6 +194,8 @@ public class StationDirectoryIndexer {
         existingStation.setTitle(newStation.getTitle());
         existingStation.setDescription(newStation.getDescription());
         existingStation.setKeywords(newStation.getKeywords());
+        existingStation.setVocabularyClasses(newStation.getVocabularyClasses());
+        existingStation.setVocabularyProperties(newStation.getVocabularyProperties());
         existingStation.setTypes(newStation.getTypes());
         existingStation.setMetadata(newStation.getMetadata());
         existingStation.setLastContactAt(newStation.getLastContactAt());
@@ -224,6 +230,17 @@ public class StationDirectoryIndexer {
                 .stream()
                 .map(Value::stringValue)
                 .toList();
+
+        // What the dataset contains, from its void:Dataset description. This is
+        // what makes the station findable by query rather than only by name.
+        final List<String> datasetClasses =
+                extractPartitionTerms(model, resource, VOID.CLASS_PARTITION, VOID.CLASS);
+        final List<String> datasetProperties =
+                extractPartitionTerms(model, resource, VOID.PROPERTY_PARTITION, VOID.PROPERTY);
+        if (!datasetClasses.isEmpty() || !datasetProperties.isEmpty()) {
+            log.info(format("Station %s declares %d class(es) and %d propert(ies)",
+                    resource, datasetClasses.size(), datasetProperties.size()));
+        }
 
         final Set<IRI> interactionMechanisms =
                 getObjectsBy(model, resource, FDT.IMPLEMENTSINTERACTIONMECHANISM)
@@ -264,6 +281,9 @@ public class StationDirectoryIndexer {
                 .title(title)
                 .description(description == null ? "" : description)
                 .keywords(String.join(",", keywords))
+                // Newline-separated: a comma is legal inside an IRI.
+                .vocabularyClasses(String.join(TERM_SEP, datasetClasses))
+                .vocabularyProperties(String.join(TERM_SEP, datasetProperties))
                 .endpointUrl(endpointUrl)
                 .endpointDescription(endpointDescription == null ? "" : endpointDescription)
                 .metadata(write(model))
@@ -275,6 +295,42 @@ public class StationDirectoryIndexer {
                 .updatedAt(now())
                 .softDeleted(false)
                 .build();
+    }
+
+    /**
+     * Collects the terms named by a VoID partition, e.g. every
+     * {@code void:class} reached through a {@code void:classPartition}.
+     *
+     * <p>The partitions may hang off the station node directly or off a
+     * {@code void:Dataset} it points at with {@code void:inDataset}, so both are
+     * followed. Partition nodes are usually blank nodes carrying a count
+     * alongside the term; only the term is kept.
+     */
+    private List<String> extractPartitionTerms(
+            Model model, Resource resource, IRI partitionPredicate, IRI termPredicate
+    ) {
+        final Set<Resource> roots = new HashSet<>();
+        roots.add(resource);
+        getObjectsBy(model, resource, VOID.IN_DATASET)
+                .stream()
+                .filter(Resource.class::isInstance)
+                .map(Resource.class::cast)
+                .forEach(roots::add);
+
+        return roots
+                .stream()
+                .flatMap(root -> {
+                    return getObjectsBy(model, root, partitionPredicate).stream();
+                })
+                .filter(Resource.class::isInstance)
+                .map(Resource.class::cast)
+                .flatMap(partition -> {
+                    return getObjectsBy(model, partition, termPredicate).stream();
+                })
+                .map(Value::stringValue)
+                .distinct()
+                .sorted()
+                .toList();
     }
 
     private List<IRI> getTrainsByInteractionMechanism(IRI interactionMechanism) {

@@ -37,6 +37,8 @@ import org.fairdatatrain.trainhandler.data.model.enums.SyncServiceStatus;
 import org.fairdatatrain.trainhandler.data.repository.TrainGarageRepository;
 import org.fairdatatrain.trainhandler.data.repository.TrainRepository;
 import org.fairdatatrain.trainhandler.data.repository.TrainTypeRepository;
+import org.fairdatatrain.trainhandler.service.discovery.SparqlTermExtractor;
+import org.fairdatatrain.trainhandler.service.discovery.TrainPayloadResolver;
 import org.fairdatatrain.trainhandler.service.indexing.BaseIndexer;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +58,9 @@ import static org.fairdatatrain.trainhandler.utils.TimeUtils.now;
 @RequiredArgsConstructor
 public class TrainGarageIndexer {
 
+    // Newline, not comma: a comma is legal inside an IRI.
+    private static final String TERM_SEP = "\n";
+
     private final TrainGarageRepository trainGarageRepository;
 
     private final TrainTypeRepository trainTypeRepository;
@@ -63,6 +68,10 @@ public class TrainGarageIndexer {
     private final TrainRepository trainRepository;
 
     private final BaseIndexer baseIndexer;
+
+    private final TrainPayloadResolver payloadResolver;
+
+    private final SparqlTermExtractor termExtractor;
 
     @Transactional
     public void indexGarage(TrainGarage trainGarage) {
@@ -169,6 +178,9 @@ public class TrainGarageIndexer {
         existingTrain.setTitle(newTrain.getTitle());
         existingTrain.setDescription(newTrain.getDescription());
         existingTrain.setKeywords(newTrain.getKeywords());
+        existingTrain.setQueryText(newTrain.getQueryText());
+        existingTrain.setQueryClasses(newTrain.getQueryClasses());
+        existingTrain.setQueryProperties(newTrain.getQueryProperties());
         existingTrain.setTypes(newTrain.getTypes());
         existingTrain.setMetadata(newTrain.getMetadata());
         existingTrain.setLastContactAt(newTrain.getLastContactAt());
@@ -221,6 +233,18 @@ public class TrainGarageIndexer {
             return null;
         }
 
+        // Resolve the payload now, so the vocabulary a query references is known
+        // without a fetch at request time. A train whose payload cannot be
+        // reached stays indexed and is simply not routable by content.
+        final String payload = payloadResolver.resolve(resource.stringValue(), model);
+        final SparqlTermExtractor.QueryTerms queryTerms = payload == null
+                ? SparqlTermExtractor.QueryTerms.empty()
+                : termExtractor.extract(payload);
+        if (!queryTerms.isEmpty()) {
+            log.info(format("Train %s references %d class(es) and %d propert(ies)",
+                    resource, queryTerms.classes().size(), queryTerms.properties().size()));
+        }
+
         return Train
                 .builder()
                 .uuid(UUID.randomUUID())
@@ -228,6 +252,10 @@ public class TrainGarageIndexer {
                 .title(title)
                 .description(description == null ? "" : description)
                 .keywords(String.join(",", keywords))
+                .queryText(payload)
+                // Newline-separated: a comma is legal inside an IRI.
+                .queryClasses(String.join(TERM_SEP, queryTerms.classes()))
+                .queryProperties(String.join(TERM_SEP, queryTerms.properties()))
                 .metadata(write(model))
                 .types(matchingTrainTypes)
                 .garage(trainGarage)

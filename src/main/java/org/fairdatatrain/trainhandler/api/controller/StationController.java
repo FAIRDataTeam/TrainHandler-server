@@ -26,6 +26,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.fairdatatrain.trainhandler.api.dto.station.StationCreateDTO;
 import org.fairdatatrain.trainhandler.api.dto.station.StationDTO;
+import org.fairdatatrain.trainhandler.api.dto.station.StationMatchDTO;
 import org.fairdatatrain.trainhandler.api.dto.station.StationSimpleDTO;
 import org.fairdatatrain.trainhandler.api.dto.station.StationUpdateDTO;
 import org.fairdatatrain.trainhandler.api.dto.train.TrainSimpleDTO;
@@ -73,6 +74,23 @@ public class StationController {
             @RequestBody @Valid StationCreateDTO reqDto
     ) throws NotFoundException {
         return stationService.create(reqDto);
+    }
+
+    /**
+     * Which stations can answer a given train, ranked, with the excluded ones
+     * and the reason each was skipped.
+     *
+     * <p>Selection comes from published metadata: the vocabulary the train's
+     * SPARQL payload references, matched against the classes and properties each
+     * station declares its dataset contains. It is a routing decision only —
+     * every selected station still applies its own policy and access control to
+     * what it is offered.
+     */
+    @GetMapping(path = "/discover", produces = MediaType.APPLICATION_JSON_VALUE)
+    public List<StationMatchDTO> discover(
+            @RequestParam("trainUuid") UUID trainUuid
+    ) throws NotFoundException {
+        return stationService.discoverForTrain(trainUuid);
     }
 
     @GetMapping(path = "/{uuid}", produces = MediaType.APPLICATION_JSON_VALUE)

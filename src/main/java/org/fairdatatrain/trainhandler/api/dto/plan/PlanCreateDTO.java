@@ -29,6 +29,7 @@ import lombok.Setter;
 
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -41,8 +42,20 @@ public class PlanCreateDTO {
     @NotNull
     private UUID trainUuid;
 
-    @NotNull
-    private List<PlanTargetChangeDTO> targets;
+    // Optional: empty or absent together with resolveTargets=true asks the
+    // handler to work out the targets itself. PlanService rejects a request that
+    // names no targets and does not ask for resolution.
+    private List<PlanTargetChangeDTO> targets = new ArrayList<>();
+
+    /**
+     * Resolve the targets from published metadata instead of naming them.
+     *
+     * <p>When true and {@code targets} is empty, the handler matches the train's
+     * payload vocabulary against what each station declares its dataset contains
+     * and dispatches only to the stations that can answer. The rationale is kept
+     * on each target, so a plan records why it went where it went.
+     */
+    private Boolean resolveTargets = false;
 
     @NotBlank
     private String displayName;

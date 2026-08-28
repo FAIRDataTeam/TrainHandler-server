@@ -27,6 +27,7 @@ import org.fairdatatrain.trainhandler.api.dto.plan.PlanTargetChangeDTO;
 import org.fairdatatrain.trainhandler.data.model.Plan;
 import org.fairdatatrain.trainhandler.data.model.PlanTarget;
 import org.fairdatatrain.trainhandler.data.model.Station;
+import org.fairdatatrain.trainhandler.service.discovery.StationMatch;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
@@ -41,6 +42,26 @@ public class PlanTargetMapper {
                 .plan(newPlan)
                 .station(station)
                 .publishArtifacts(targetDto.getPublishArtifacts())
+                .createdAt(newPlan.getCreatedAt())
+                .updatedAt(newPlan.getUpdatedAt())
+                .build();
+    }
+
+    /**
+     * A target the handler chose rather than was given, carrying the score and
+     * the terms that justified it. matchScore stays null on a caller-named
+     * target, which is what distinguishes the two afterwards.
+     */
+    public PlanTarget forPlan(
+            Plan newPlan, StationMatch match, Boolean publishArtifacts
+    ) {
+        return PlanTarget.builder()
+                .uuid(UUID.randomUUID())
+                .plan(newPlan)
+                .station(match.station())
+                .publishArtifacts(publishArtifacts)
+                .matchScore(match.score())
+                .matchedTerms(String.join("\n", match.matchedTerms()))
                 .createdAt(newPlan.getCreatedAt())
                 .updatedAt(newPlan.getUpdatedAt())
                 .build();

@@ -25,6 +25,7 @@ package org.fairdatatrain.trainhandler.service.station;
 import lombok.RequiredArgsConstructor;
 import org.fairdatatrain.trainhandler.api.dto.station.StationCreateDTO;
 import org.fairdatatrain.trainhandler.api.dto.station.StationDTO;
+import org.fairdatatrain.trainhandler.api.dto.station.StationMatchDTO;
 import org.fairdatatrain.trainhandler.api.dto.station.StationSimpleDTO;
 import org.fairdatatrain.trainhandler.api.dto.station.StationUpdateDTO;
 import org.fairdatatrain.trainhandler.api.dto.train.TrainSimpleDTO;
@@ -32,7 +33,10 @@ import org.fairdatatrain.trainhandler.data.model.Station;
 import org.fairdatatrain.trainhandler.data.model.Train;
 import org.fairdatatrain.trainhandler.data.model.TrainType;
 import org.fairdatatrain.trainhandler.data.repository.StationRepository;
+import org.fairdatatrain.trainhandler.data.repository.TrainRepository;
 import org.fairdatatrain.trainhandler.exception.NotFoundException;
+import org.fairdatatrain.trainhandler.service.discovery.StationDiscoveryService;
+import org.fairdatatrain.trainhandler.service.discovery.StationMatch;
 import org.fairdatatrain.trainhandler.service.stationdirectory.StationDirectoryIndexer;
 import org.fairdatatrain.trainhandler.service.train.TrainMapper;
 import org.fairdatatrain.trainhandler.service.traintype.TrainTypeService;
@@ -49,6 +53,8 @@ public class StationService {
 
     private static final String ENTITY_NAME = "Station";
 
+    private static final String TRAIN_ENTITY_NAME = "Train";
+
     private final StationRepository stationRepository;
 
     private final StationMapper stationMapper;
@@ -58,6 +64,41 @@ public class StationService {
     private final TrainTypeService trainTypeService;
 
     private final StationDirectoryIndexer stationDirectoryIndexer;
+
+    private final StationDiscoveryService stationDiscoveryService;
+
+    private final TrainRepository trainRepository;
+
+    /**
+     * Which stations can answer this train, ranked, with the excluded ones and
+     * their reasons. Routing only — the station's own policy and access control
+     * still decide whether it runs what it is offered.
+     */
+    public List<StationMatchDTO> discoverForTrain(UUID trainUuid) throws NotFoundException {
+        final Train train = trainRepository
+                .findById(trainUuid)
+                .orElseThrow(() -> new NotFoundException(TRAIN_ENTITY_NAME, trainUuid));
+        return stationDiscoveryService
+                .discover(train)
+                .stream()
+                .map(this::toMatchDto)
+                .toList();
+    }
+
+    private StationMatchDTO toMatchDto(StationMatch match) {
+        return StationMatchDTO
+                .builder()
+                .stationUuid(match.station().getUuid())
+                .title(match.station().getTitle())
+                .uri(match.station().getUri())
+                .relevant(match.relevant())
+                .score(match.score())
+                .matchedClasses(match.matchedClasses())
+                .matchedProperties(match.matchedProperties())
+                .matchedKeywords(match.matchedKeywords())
+                .reason(match.reason())
+                .build();
+    }
 
     public Station getByIdOrThrow(UUID uuid) throws NotFoundException {
         return stationRepository

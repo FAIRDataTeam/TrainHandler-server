@@ -56,6 +56,19 @@ public class PlanTarget extends BaseEntity {
     @Column(name = "publish_artifacts", nullable = false)
     private Boolean publishArtifacts;
 
+    /**
+     * Discovery score that selected this target, or null when the caller named
+     * the station explicitly. The distinction is the point: it records whether a
+     * dispatch was a routing decision the handler can justify or an instruction
+     * it was given.
+     */
+    @Column(name = "match_score")
+    private Double matchScore;
+
+    /** The vocabulary terms that justified selection, newline-separated. */
+    @Column(name = "matched_terms")
+    private String matchedTerms;
+
     public UUID getStationUuid() {
         return station.getUuid();
     }

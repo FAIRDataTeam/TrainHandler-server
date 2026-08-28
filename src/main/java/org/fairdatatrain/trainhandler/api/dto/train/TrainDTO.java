@@ -51,6 +51,15 @@ public class TrainDTO {
 
     private String metadata;
 
+    /** The resolved payload -- for a SPARQL train, the query itself. */
+    private String queryText;
+
+    /** Classes the payload references, used to route it to stations. */
+    private List<String> queryClasses;
+
+    /** Properties the payload references, used to route it to stations. */
+    private List<String> queryProperties;
+
     private Boolean softDeleted;
 
     private TrainGarageSimpleDTO garage;

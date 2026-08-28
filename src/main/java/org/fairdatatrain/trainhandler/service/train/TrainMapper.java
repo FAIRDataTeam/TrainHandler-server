@@ -52,6 +52,20 @@ public class TrainMapper {
 
     private final TrainTypeMapper trainTypeMapper;
 
+    /**
+     * Newline-separated term list to a List. Newline rather than the comma used
+     * for keywords, because a comma is legal inside an IRI.
+     */
+    private List<String> splitTerms(String joined) {
+        if (joined == null || joined.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(joined.split("\n"))
+                .map(String::trim)
+                .filter(item -> !item.isBlank())
+                .toList();
+    }
+
     public TrainDTO toDTO(Train train) {
         return TrainDTO.builder()
                 .uuid(train.getUuid())
@@ -66,6 +80,9 @@ public class TrainMapper {
                 .status(train.getStatus())
                 .softDeleted(train.getSoftDeleted())
                 .metadata(train.getMetadata())
+                .queryText(train.getQueryText())
+                .queryClasses(splitTerms(train.getQueryClasses()))
+                .queryProperties(splitTerms(train.getQueryProperties()))
                 .garage(
                         Optional.ofNullable(train.getGarage())
                                 .map(trainGarageMapper::toSimpleDTO)

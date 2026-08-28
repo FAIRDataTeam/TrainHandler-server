@@ -66,6 +66,26 @@ public class Train extends BaseEntity {
     @Column(name = "metadata")
     private String metadata;
 
+    /**
+     * The payload resolved at index time — for a SPARQL train, the query itself.
+     * Cached so station discovery is a local decision rather than three HTTP
+     * fetches per request, and so a train whose garage has gone offline can
+     * still be routed.
+     */
+    @Column(name = "query_text")
+    private String queryText;
+
+    /**
+     * Classes the payload references, newline-separated. Matched against each
+     * station's {@code vocabularyClasses} to decide where this train belongs.
+     */
+    @Column(name = "query_classes")
+    private String queryClasses;
+
+    /** Properties the payload references; see {@link #queryClasses}. */
+    @Column(name = "query_properties")
+    private String queryProperties;
+
     @Column(name = "soft_deleted")
     private Boolean softDeleted;
 
