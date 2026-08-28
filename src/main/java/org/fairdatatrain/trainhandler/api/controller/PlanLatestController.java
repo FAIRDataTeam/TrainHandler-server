@@ -33,6 +33,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -40,9 +41,19 @@ import java.util.UUID;
 
 import static java.lang.String.format;
 
+/**
+ * Read access to the artifacts a plan's most recent run produced.
+ *
+ * <p>These routes serve station results, so they carry the same authorisation as
+ * the rest of the plan API. Without it the artifact download is reachable by
+ * anyone holding the two UUIDs, gated only by the handler-side publishArtifacts
+ * flag — a flag the station that produced the data can neither see nor
+ * constrain.
+ */
 @Tag(name = "Plans")
 @RestController
 @RequestMapping("/plans")
+@PreAuthorize("hasRole('user')")
 @RequiredArgsConstructor
 public class PlanLatestController {
 
